@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: mart_orders
+    description: Contract-backed model for orders
+    columns:
+      - name: order_id
+        description: Unique order identifier.
+        tests:
+          - not_null
+          - unique
+      - name: customer_id
+        description: Customer identifier associated with the order.
+        tests:
+          - not_null
+      - name: order_status
+        description: Current lifecycle state of the order.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['pending', 'paid', 'cancelled', 'refunded']
+      - name: order_total
+        description: Total order amount.
+        tests:
+          - not_null
+      - name: ordered_at
+        description: Timestamp when the order was placed.
+        tests:
+          - not_null

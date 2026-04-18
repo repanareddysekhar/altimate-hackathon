@@ -1,0 +1,32 @@
+contracts:
+  - name: orders
+    version: 1
+    owner: finance-platform
+    model: mart_orders
+    keys:
+      - order_id
+    schema:
+      columns:
+        - name: order_id
+          data_type: string
+          required: true
+        - name: customer_id
+          data_type: string
+          required: true
+        - name: order_status
+          data_type: string
+          required: true
+          accepted_values: [pending, paid, cancelled, refunded]
+        - name: order_total
+          data_type: number
+          required: true
+        - name: ordered_at
+          data_type: timestamp
+          required: true
+    data_quality:
+      max_null_rate:
+        order_total: 0.0
+      freshness_sla_minutes: 60
+    downstream_systems:
+      - reverse_etl.billing_sync
+      - finance_dashboard
