@@ -10,6 +10,8 @@ def test_ui_page_loads() -> None:
 
     assert response.status_code == 200
     assert "Data Contract Enforcer + Drift Explainer" in response.text
+    assert "Data Contract Bot" in response.text
+    assert "View raw Slack payload" in response.text
 
 
 def test_ui_evaluate_drift_returns_payload() -> None:
@@ -57,6 +59,10 @@ def test_sqlite_rename_demo_breaks_contract() -> None:
     assert "submitted_at" in payload["rename_action"]["columns_after"]
     assert "ordered_at" not in payload["rename_action"]["columns_after"]
     assert "submitted_at AS ordered_at" in payload["mitigation"]["dbt_patch_sql"]
+    assert (
+        "Suggested fix / mitigation"
+        in payload["slack_preview"]["blocks"][2]["text"]["text"]
+    )
 
 
 def test_sqlite_mitigation_restores_contract() -> None:

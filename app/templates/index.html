@@ -159,6 +159,68 @@
       .demo-actions button {
         width: 100%;
       }
+      .solution-box {
+        margin-top: 18px;
+        padding: 16px;
+        border-radius: 14px;
+        background: rgba(31, 157, 85, 0.10);
+        border: 1px solid rgba(31, 157, 85, 0.28);
+      }
+      .solution-box h3 {
+        margin: 0 0 8px;
+      }
+      .slack-card {
+        margin-top: 14px;
+        background: #1a1d21;
+        border: 1px solid #2b2f36;
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .slack-card-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        border-bottom: 1px solid #2b2f36;
+        background: #1f2329;
+      }
+      .slack-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #4a154b, #36c5f0);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        color: white;
+      }
+      .slack-title {
+        font-weight: 700;
+      }
+      .slack-subtitle {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .slack-body {
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+      }
+      .slack-message-text {
+        color: #d1d5db;
+      }
+      .slack-block {
+        border-left: 4px solid #36c5f0;
+        background: rgba(255,255,255,0.03);
+        border-radius: 10px;
+        padding: 12px 14px;
+        white-space: pre-wrap;
+        line-height: 1.5;
+      }
+      .slack-raw-toggle {
+        margin-top: 12px;
+      }
       .snapshot-table {
         width: 100%;
         border-collapse: collapse;
@@ -321,7 +383,7 @@
         </section>
       </div>
 
-      <section class="card" style="margin-top:20px;">
+       <section class="card" style="margin-top:20px;">
         <h2 class="section-title">Observed snapshot</h2>
         <div class="summary" id="snapshotMeta">Run a scenario to inspect the observed dataset profile.</div>
         <div style="overflow:auto; margin-top:14px;">
@@ -339,7 +401,15 @@
             </tbody>
           </table>
         </div>
+        <div class="solution-box">
+          <h3 class="section-title">Recommended solution</h3>
+          <p class="summary" id="solutionSummary">Run a scenario to see the recommended remediation plan.</p>
+          <ul class="list" id="solutionList">
+            <li class="muted">No solution steps yet.</li>
+          </ul>
+        </div>
       </section>
+
 
       <section class="card" style="margin-top:20px;">
         <h2 class="section-title">SQLite live rename demo</h2>
@@ -358,7 +428,25 @@
       <section class="card" style="margin-top:20px;">
         <h2 class="section-title">Slack preview</h2>
         <p class="summary" id="slackMeta">Webhook not required for the demo — this preview shows exactly what the alert payload looks like.</p>
-        <pre id="slackPreview">Run a scenario to generate a Slack payload preview.</pre>
+        <div class="slack-card" id="slackCard">
+          <div class="slack-card-header">
+            <div class="slack-avatar">S</div>
+            <div>
+              <div class="slack-title">Data Contract Bot</div>
+              <div class="slack-subtitle" id="slackChannelLabel">#data-alerts</div>
+            </div>
+          </div>
+          <div class="slack-body">
+            <div class="slack-message-text" id="slackMessageText">Run a scenario to generate a Slack preview.</div>
+            <div id="slackBlocks">
+              <div class="slack-block">No Slack blocks yet.</div>
+            </div>
+          </div>
+        </div>
+        <details class="slack-raw-toggle">
+          <summary>View raw Slack payload</summary>
+          <pre id="slackPreview">Run a scenario to generate a Slack payload preview.</pre>
+        </details>
       </section>
 
       <section class="card" style="margin-top:20px;">
@@ -380,6 +468,10 @@
       const actionsList = document.getElementById('actionsList');
       const assumptionsList = document.getElementById('assumptionsList');
       const slackPreview = document.getElementById('slackPreview');
+      const slackCard = document.getElementById('slackCard');
+      const slackChannelLabel = document.getElementById('slackChannelLabel');
+      const slackMessageText = document.getElementById('slackMessageText');
+      const slackBlocks = document.getElementById('slackBlocks');
       const rawJson = document.getElementById('rawJson');
       const scenarioNarrative = document.getElementById('scenarioNarrative');
       const demoTimeline = document.getElementById('demoTimeline');
@@ -393,6 +485,8 @@
       const databaseMeta = document.getElementById('databaseMeta');
       const renameActionList = document.getElementById('renameActionList');
       const mitigationSql = document.getElementById('mitigationSql');
+      const solutionSummary = document.getElementById('solutionSummary');
+      const solutionList = document.getElementById('solutionList');
       let scenarioDescriptions = {};
       let demoDatabase = null;
 
@@ -470,6 +564,47 @@
         mitigationSql.textContent = payload.mitigation?.dbt_patch_sql || payload.mitigation?.message || 'No mitigation SQL yet.';
       }
 
+      function renderSolutions(payload) {
+        const suggestions = payload.impact?.suggested_actions || [];
+        if (!suggestions.length) {
+          solutionSummary.textContent = payload.status === 'healthy'
+            ? 'No remediation required. The dataset currently matches the contract.'
+            : 'No mitigation steps available.';
+          solutionList.innerHTML = '<li class="muted">No solution steps yet.</li>';
+          return;
+        }
+
+        solutionSummary.textContent = payload.rename_action
+          ? 'This break can be fixed either upstream or in dbt using the mitigation below.'
+          : 'These are the top mitigation steps the system recommends for restoring the contract.';
+        solutionList.innerHTML = suggestions.map((item) => `<li>${item}</li>`).join('');
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function renderSlackCard(alert) {
+        if (!alert) {
+          slackChannelLabel.textContent = '#data-alerts';
+          slackMessageText.textContent = 'Run a scenario to generate a Slack preview.';
+          slackBlocks.innerHTML = '<div class="slack-block">No Slack blocks yet.</div>';
+          return;
+        }
+
+        slackChannelLabel.textContent = alert.channel || '#data-alerts';
+        slackMessageText.textContent = alert.text || 'Slack alert preview';
+        const blocks = alert.blocks || [];
+        slackBlocks.innerHTML = blocks.length
+          ? blocks.map((block) => `<div class="slack-block">${escapeHtml(block?.text?.text || '')}</div>`).join('')
+          : '<div class="slack-block">No Slack blocks yet.</div>';
+      }
+
       function renderResult(payload) {
         statusBadge.textContent = payload.status || 'unknown';
         statusBadge.className = `badge ${payload.status || ''}`;
@@ -496,9 +631,11 @@
         renderSnapshot(payload.snapshot);
         renderTimeline(payload);
         renderRenameAction(payload);
+        renderSolutions(payload);
         if (payload.database) {
           databaseMeta.textContent = `Live demo database: ${payload.database.engine} at ${payload.database.path}, table ${payload.database.table}.`;
         }
+        renderSlackCard(payload.slack_preview);
         slackPreview.textContent = JSON.stringify(payload.slack_preview || {}, null, 2);
         rawJson.textContent = JSON.stringify(payload, null, 2);
       }

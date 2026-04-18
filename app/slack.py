@@ -23,6 +23,8 @@ class SlackNotifier:
             )
             or "• No drift detected"
         )
+        fixes = explanation.impact.suggested_actions[:3]
+        fixes_text = "\n".join(f"• {fix}" for fix in fixes) or "• No action required"
 
         blocks = [
             {
@@ -37,6 +39,13 @@ class SlackNotifier:
                 "text": {
                     "type": "mrkdwn",
                     "text": f"*Impact:* {explanation.impact.summary}\n*Findings:*\n{findings_text}",
+                },
+            },
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": f"*Suggested fix / mitigation:*\n{fixes_text}",
                 },
             },
         ]
